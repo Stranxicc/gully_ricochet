@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gully Ricochet — Original Rooftop Cricket</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #141022;
+      color: #f8fafc;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .glass-panel {
+      background: rgba(20, 16, 36, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .btn-press:active {
+      transform: scale(0.95);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.45); }
+      50% { box-shadow: 0 0 18px 4px rgba(251, 146, 60, 0.7); }
+    }
+    .glow-cta {
+      animation: pulseGlow 2s infinite;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- Top HUD Bar -->
+  <header class="w-full px-3 py-2 flex items-center justify-between gap-2 bg-[#1a1330]/95 border-b border-white/10 z-20 shrink-0">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center font-black text-sm text-white shadow-md shrink-0">
+        GR
+      </div>
+      <div class="leading-tight truncate">
+        <div class="font-extrabold text-sm sm:text-base tracking-tight text-amber-300 truncate">GULLY RICOCHET</div>
+        <div id="hud-level" class="text-[11px] text-slate-300 font-medium truncate">Level 1 · Chai Lane</div>
+      </div>
+    </div>
+
+    <!-- Live Scoreboard Strip -->
+    <div class="flex items-center gap-2 sm:gap-4 bg-black/35 px-3 py-1 rounded-xl border border-white/10">
+      <div class="text-center">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Score</div>
+        <div id="hud-score" class="text-sm sm:text-lg font-black text-white leading-none">0/0</div>
+      </div>
+      <div class="h-6 w-px bg-white/15"></div>
+      <div class="text-center">
+        <div id="hud-target-label" class="text-[10px] uppercase tracking-wider text-amber-400 font-semibold">Target</div>
+        <div id="hud-target" class="text-sm sm:text-lg font-black text-amber-300 leading-none">24</div>
+      </div>
+      <div class="h-6 w-px bg-white/15"></div>
+      <div class="text-center">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Balls</div>
+        <div id="hud-balls" class="text-sm sm:text-lg font-black text-sky-300 leading-none">12</div>
+      </div>
+      <div class="hidden sm:block h-6 w-px bg-white/15"></div>
+      <div class="hidden sm:block text-center">
+        <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Combo</div>
+        <div id="hud-combo" class="text-sm sm:text-lg font-black text-emerald-300 leading-none">x1</div>
+      </div>
+    </div>
+
+    <!-- Toolbar Actions -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-mode" title="Switch Mode" class="btn-press px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-200 border border-white/10 transition">
+        Chase
+      </button>
+      <button id="btn-sound" title="Toggle Sound" class="btn-press w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm border border-white/10 transition" aria-label="Toggle Sound">
+        🔊
+      </button>
+      <button id="btn-help" title="Rules & Controls" class="btn-press w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm font-bold border border-white/10 transition" aria-label="Rules">
+        ?
+      </button>
+      <button id="btn-pause" title="Pause Game" class="btn-press w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-sm border border-white/10 transition" aria-label="Pause">
+        ⏸
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Canvas Stage -->
+  <main class="relative flex-1 w-full overflow-hidden bg-[#141022]">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Delivery Telegraph Badge (Top-Center inside stage) -->
+    <div id="delivery-badge" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full glass-panel text-xs sm:text-sm font-bold tracking-wide text-white flex items-center gap-2 opacity-0 transition-opacity duration-200 z-10">
+      <span id="delivery-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+      <span id="delivery-name">FAST SEAM</span>
+    </div>
+
+    <!-- Recent Ball Feed (Bottom-Left) -->
+    <div id="ball-feed" class="pointer-events-none absolute bottom-16 sm:bottom-4 left-3 flex items-center gap-1.5 z-10"></div>
+
+    <!-- On-Screen Touch / Quick Action Controls (Bottom-Right & Mobile friendly) -->
+    <div id="controls-bar" class="absolute bottom-3 right-3 left-3 sm:left-auto flex items-center justify-between sm:justify-end gap-2 z-10 pointer-events-none">
+      <div class="flex sm:hidden items-center gap-1.5 pointer-events-auto">
+        <button id="btn-aim-left" class="btn-press w-11 h-11 rounded-xl glass-panel text-lg font-black text-white active:bg-amber-500/40" aria-label="Aim Left">◀</button>
+        <button id="btn-aim-right" class="btn-press w-11 h-11 rounded-xl glass-panel text-lg font-black text-white active:bg-amber-500/40" aria-label="Aim Right">▶</button>
+      </div>
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="btn-drive" class="btn-press px-4 py-2.5 sm:py-2 rounded-xl bg-gradient-to-b from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold text-xs sm:text-sm shadow-lg border border-sky-300/30 transition">
+          DRIVE <span class="hidden sm:inline opacity-75 text-[11px] font-semibold">[Space / Click]</span>
+        </button>
+        <button id="btn-loft" class="btn-press px-4 py-2.5 sm:py-2 rounded-xl bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-extrabold text-xs sm:text-sm shadow-lg border border-amber-300/40 transition">
+          LOFT 6 <span class="hidden sm:inline opacity-75 text-[11px] font-semibold">[Shift / R-Click]</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Start / Title Overlay -->
+    <div id="overlay-start" class="absolute inset-0 z-30 flex items-center justify-center p-4 bg-[#120d21]/80 backdrop-blur-sm">
+      <div class="glass-panel max-w-md w-full rounded-2xl p-5 sm:p-6 text-center shadow-2xl border border-amber-400/25">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+          Original Rooftop & Alley Cricket
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white mb-1">
+          GULLY <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-orange-400 to-rose-400">RICOCHET</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-300 mb-4 leading-relaxed">
+          Aim 360° trick shots! Bank off brick walls, bonk the <span class="text-sky-300 font-semibold">Blue Water Tank (+3)</span>, bounce off <span class="text-amber-300 font-semibold">Chai Awnings</span>, dodge <span class="text-emerald-300 font-semibold">1-Tip 1-Hand</span> catches, and never shatter <span class="text-rose-400 font-semibold">Auntie's Window!</span>
+        </p>
+
+        <div class="grid grid-cols-2 gap-2 text-left text-xs mb-5">
+          <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+            <div class="font-bold text-amber-300 mb-0.5">🎯 Aim & Swing</div>
+            <div class="text-slate-300">Move mouse or <kbd class="px-1 bg-white/10 rounded">A/D</kbd> to aim. <kbd class="px-1 bg-white/10 rounded">Click</kbd> / <kbd class="px-1 bg-white/10 rounded">Space</kbd> to Drive.</div>
+          </div>
+          <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+            <div class="font-bold text-orange-300 mb-0.5">🚀 Lofted Sixes</div>
+            <div class="text-slate-300"><kbd class="px-1 bg-white/10 rounded">Right-Click</kbd> or <kbd class="px-1 bg-white/10 rounded">Shift</kbd> to loft over fielders & walls.</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-start-chase" class="btn-press glow-cta flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 text-white font-black text-sm shadow-lg transition">
+            PLAY GULLY CHASE
+          </button>
+          <button id="btn-start-endless" class="btn-press flex-1 py-3 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/15 transition">
+            ENDLESS GULLY
+          </button>
+        </div>
+        <div id="start-best" class="mt-3 text-xs text-slate-400 font-medium">Best Score: 0</div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="overlay-pause" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+      <div class="glass-panel max-w-xs w-full rounded-2xl p-6 text-center shadow-2xl">
+        <h2 class="text-2xl font-black text-white mb-2">PAUSED</h2>
+        <p class="text-xs text-slate-300 mb-5">Take a chai break! Ready to face the next ball?</p>
+        <div class="flex flex-col gap-2.5">
+          <button id="btn-resume" class="btn-press w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition">RESUME</button>
+          <button id="btn-restart-pause" class="btn-press w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/15 transition">RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rules / Help Modal -->
+    <div id="overlay-help" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+      <div class="glass-panel max-w-md w-full rounded-2xl p-5 sm:p-6 shadow-2xl border border-white/15">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-black text-amber-300">GULLY RICOCHET RULES</h2>
+          <button id="btn-close-help" class="btn-press w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+        </div>
+        <ul class="space-y-2 text-xs sm:text-sm text-slate-200 mb-4">
+          <li><span class="font-bold text-amber-300">Timing Ring:</span> Swing as the gold ring shrinks into the batter's sweet spot for maximum power &amp; sparks.</li>
+          <li><span class="font-bold text-sky-300">Blue Water Tank (+3):</span> Bonk the rooftop tank for instant +3 Ricochet Bonus runs!</li>
+          <li><span class="font-bold text-orange-300">Brick Walls (+2) &amp; Chai Awnings:</span> Bank shots off glowing walls to build your Combo multiplier, or trampoline off awnings!</li>
+          <li><span class="font-bold text-emerald-300">One-Tip One-Hand (OUT!):</span> If a soft shot bounces once into a fielder's hands, you're OUT! Hit hard or loft over them.</li>
+          <li><span class="font-bold text-rose-400">Auntie's Window (OUT!):</span> Smash the glowing glass window and Auntie keeps the ball—instant wicket!</li>
+          <li><span class="font-bold text-purple-300">Back Parapet:</span> Clear it in the air for a <strong>MEGA 6</strong>, or hit the wall on the bounce for <strong>4</strong>.</li>
+        </ul>
+        <button id="btn-help-ok" class="btn-press w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition">GOT IT!</button>
+      </div>
+    </div>
+
+    <!-- Level Complete / Game Over Overlay -->
+    <div id="overlay-end" class="hidden absolute inset-0 z-30 flex items-center justify-center p-4 bg-[#120d21]/82 backdrop-blur-sm">
+      <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center shadow-2xl border border-amber-400/30">
+        <div id="end-badge" class="inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider mb-2 bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          LEVEL CLEARED!
+        </div>
+        <h2 id="end-title" class="text-2xl sm:text-3xl font-black text-white mb-1">Chai Lane Conquered!</h2>
+        <p id="end-subtitle" class="text-xs sm:text-sm text-slate-300 mb-4">Your gully legends status is rising.</p>
+
+        <div class="grid grid-cols-3 gap-2 mb-5">
+          <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Runs</div>
+            <div id="end-runs" class="text-lg font-black text-white">0</div>
+          </div>
+          <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Ricochets</div>
+            <div id="end-ricochets" class="text-lg font-black text-sky-300">0</div>
+          </div>
+          <div class="bg-white/5 rounded-xl p-2.5 border border-white/10">
+            <div class="text-[10px] uppercase text-slate-400 font-bold">Sixes</div>
+            <div id="end-sixes" class="text-lg font-black text-amber-300">0</div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <button id="btn-end-primary" class="btn-press w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-white font-black text-sm shadow-lg transition">
+            NEXT NEIGHBORHOOD
+          </button>
+          <button id="btn-end-secondary" class="btn-press w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-sm border border-white/15 transition">
+            MAIN MENU
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
